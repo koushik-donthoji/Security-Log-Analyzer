@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Enterprise SIEM — Real-Time Threat Detection</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080b10;--s1:#0d1117;--s2:#111820;--s3:#161f2c;--s4:#1c2840;
+  --border:#1e2d42;--border2:#243448;
+  --accent:#00c8ff;--accent2:#0088cc;
+  --red:#ff3d3d;--orange:#ff8c00;--yellow:#ffd000;--green:#00e676;--purple:#a855f7;
+  --text:#dde4ef;--text2:#7a95b4;--text3:#3d5570;
+  --mono:'JetBrains Mono',monospace;--sans:'Inter',sans-serif;
+  --r:8px;
+}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,200,255,.025)1px,transparent 1px),linear-gradient(90deg,rgba(0,200,255,.025)1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0}
+.wrap{position:relative;z-index:1;max-width:1400px;margin:0 auto;padding:0 20px}
+
+/* Header */
+header{background:rgba(8,11,16,.92);border-bottom:1px solid var(--border);backdrop-filter:blur(12px);position:sticky;top:0;z-index:100;padding:14px 0}
+.hdr{display:flex;align-items:center;gap:12px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{width:34px;height:34px;background:linear-gradient(135deg,var(--accent),#0055ff);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:17px}
+.logo-text{font-size:17px;font-weight:700;letter-spacing:-.5px}
+.logo-text span{color:var(--accent)}
+.status-pill{display:flex;align-items:center;gap:6px;font-size:11px;font-family:var(--mono);color:var(--green);background:rgba(0,230,118,.08);border:1px solid rgba(0,230,118,.2);padding:4px 10px;border-radius:20px;letter-spacing:1px}
+.status-dot{width:7px;height:7px;background:var(--green);border-radius:50%;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.time-display{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--text2)}
+
+/* Stats row */
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:24px 0}
+.stat{background:var(--s1);border:1px solid var(--border);border-radius:12px;padding:18px 20px;position:relative;overflow:hidden}
+.stat::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.stat.critical::before{background:var(--red)}
+.stat.high::before{background:var(--orange)}
+.stat.medium::before{background:var(--yellow)}
+.stat.total::before{background:var(--accent)}
+.stat.logs::before{background:var(--purple)}
+.stat-num{font-size:32px;font-weight:700;font-family:var(--mono);line-height:1;margin-bottom:4px}
+.stat.critical .stat-num{color:var(--red)}
+.stat.high .stat-num{color:var(--orange)}
+.stat.medium .stat-num{color:var(--yellow)}
+.stat.total .stat-num{color:var(--accent)}
+.stat.logs .stat-num{color:var(--purple)}
+.stat-label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:1.2px}
+
+/* Grid layout */
+.main-grid{display:grid;grid-template-columns:1fr 340px;gap:16px;margin-bottom:16px}
+@media(max-width:900px){.main-grid{grid-template-columns:1fr}}
+
+/* Cards */
+.card{background:var(--s1);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.card-hdr{display:flex;align-items:center;gap:8px;padding:14px 18px;border-bottom:1px solid var(--border);font-size:13px;font-weight:600}
+.card-hdr .badge{margin-left:auto;font-size:10px;font-family:var(--mono);padding:2px 8px;border-radius:4px;letter-spacing:.5px}
+.badge-live{background:rgba(0,230,118,.12);color:var(--green);border:1px solid rgba(0,230,118,.25)}
+.badge-count{background:rgba(0,200,255,.1);color:var(--accent);border:1px solid rgba(0,200,255,.2)}
+
+/* Threat feed */
+.threat-list{max-height:420px;overflow-y:auto}
+.threat-list::-webkit-scrollbar{width:3px}
+.threat-list::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.threat-item{display:flex;gap:12px;padding:12px 18px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s;animation:fadeIn .4s ease}
+.threat-item:hover{background:var(--s2)}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.sev-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:5px}
+.sev-CRITICAL{background:var(--red);box-shadow:0 0 8px var(--red)}
+.sev-HIGH{background:var(--orange);box-shadow:0 0 8px var(--orange)}
+.sev-MEDIUM{background:var(--yellow)}
+.sev-LOW{background:var(--green)}
+.threat-body{flex:1;min-width:0}
+.threat-name{font-size:13px;font-weight:500;color:var(--text);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.threat-meta{font-size:11px;color:var(--text3);font-family:var(--mono)}
+.sev-badge{font-size:10px;font-family:var(--mono);padding:2px 7px;border-radius:3px;font-weight:600;flex-shrink:0;align-self:flex-start;letter-spacing:.5px}
+.sev-badge.CRITICAL{background:rgba(255,61,61,.15);color:var(--red);border:1px solid rgba(255,61,61,.3)}
+.sev-badge.HIGH{background:rgba(255,140,0,.15);color:var(--orange);border:1px solid rgba(255,140,0,.3)}
+.sev-badge.MEDIUM{background:rgba(255,208,0,.12);color:var(--yellow);border:1px solid rgba(255,208,0,.3)}
+.sev-badge.LOW{background:rgba(0,230,118,.1);color:var(--green);border:1px solid rgba(0,230,118,.2)}
+
+/* Sidebar */
+.sidebar{display:flex;flex-direction:column;gap:16px}
+
+/* Top threats */
+.top-item{display:flex;align-items:center;gap:10px;padding:10px 18px;border-bottom:1px solid var(--border)}
+.top-item:last-child{border-bottom:none}
+.top-rank{font-size:11px;font-family:var(--mono);color:var(--text3);width:18px;flex-shrink:0}
+.top-name{flex:1;font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-count{font-size:12px;font-family:var(--mono);color:var(--accent);flex-shrink:0}
+
+/* Log viewer */
+.log-viewer{font-family:var(--mono);font-size:11px;color:var(--text2);max-height:300px;overflow-y:auto;padding:12px 18px;line-height:1.9}
+.log-viewer::-webkit-scrollbar{width:3px}
+.log-viewer::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.log-line{border-bottom:1px solid rgba(30,45,66,.5);padding:2px 0}
+.log-ts{color:var(--text3)}
+.log-src{color:var(--accent2)}
+.log-msg{color:var(--text2)}
+
+/* Bottom grid */
+.bottom-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px}
+@media(max-width:700px){.bottom-grid{grid-template-columns:1fr}}
+
+/* IP table */
+.ip-table{width:100%;border-collapse:collapse;font-size:12px}
+.ip-table th{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--text3);padding:8px 18px;text-align:left;border-bottom:1px solid var(--border)}
+.ip-table td{padding:9px 18px;border-bottom:1px solid var(--border);font-family:var(--mono)}
+.ip-table tr:last-child td{border-bottom:none}
+.ip-table tr:hover td{background:var(--s2)}
+.bar{height:4px;background:var(--border);border-radius:2px;margin-top:4px;overflow:hidden}
+.bar-fill{height:100%;background:linear-gradient(90deg,var(--accent),#0055ff);border-radius:2px;transition:width .4s}
+
+/* Manual ingest */
+.ingest-form{padding:14px 18px;display:flex;gap:8px}
+.ingest-input{flex:1;background:var(--s2);border:1px solid var(--border2);border-radius:var(--r);color:var(--text);font-family:var(--mono);font-size:12px;padding:9px 14px;outline:none;transition:border-color .2s}
+.ingest-input::placeholder{color:var(--text3)}
+.ingest-input:focus{border-color:var(--accent)}
+.ingest-btn{padding:9px 16px;background:var(--accent);color:#000;font-weight:700;font-size:12px;border:none;border-radius:var(--r);cursor:pointer;transition:opacity .2s;white-space:nowrap}
+.ingest-btn:hover{opacity:.85}
+
+/* Rules */
+.rule-item{display:flex;align-items:flex-start;gap:10px;padding:10px 18px;border-bottom:1px solid var(--border)}
+.rule-item:last-child{border-bottom:none}
+.rule-name{font-size:12px;font-weight:500;color:var(--text);margin-bottom:2px}
+.rule-mitre{font-size:10px;font-family:var(--mono);color:var(--text3)}
+
+/* Tabs */
+.tabs{display:flex;gap:2px;padding:10px 18px;border-bottom:1px solid var(--border)}
+.tab{font-size:12px;padding:5px 12px;border-radius:var(--r);cursor:pointer;color:var(--text3);transition:all .15s;border:none;background:none}
+.tab.active{background:var(--s3);color:var(--text);font-weight:500}
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+/* Threat detail modal */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;display:none;align-items:center;justify-content:center;padding:20px}
+.modal-bg.open{display:flex}
+.modal{background:var(--s1);border:1px solid var(--border2);border-radius:16px;padding:24px;max-width:560px;width:100%;max-height:80vh;overflow-y:auto;animation:modalIn .2s ease}
+@keyframes modalIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.modal-hdr{display:flex;align-items:flex-start;gap:12px;margin-bottom:20px}
+.modal-title{font-size:16px;font-weight:600;flex:1}
+.modal-close{background:none;border:none;color:var(--text3);font-size:20px;cursor:pointer;line-height:1;padding:2px 6px}
+.modal-close:hover{color:var(--text)}
+.detail-row{margin-bottom:14px}
+.detail-label{font-size:11px;font-family:var(--mono);color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}
+.detail-val{font-size:13px;color:var(--text2);line-height:1.6}
+.detail-val.code{font-family:var(--mono);background:var(--s2);padding:8px 12px;border-radius:6px;border:1px solid var(--border);word-break:break-all;color:var(--accent);font-size:12px}
+.detail-val.fix{color:var(--green)}
+
+footer{border-top:1px solid var(--border);padding:18px 0;text-align:center;font-size:11px;color:var(--text3)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap hdr">
+    <div class="logo">
+      <div class="logo-icon">🛡️</div>
+      <div class="logo-text">Enterprise <span>SIEM</span></div>
+    </div>
+    <div class="status-pill"><span class="status-dot"></span>LIVE MONITORING</div>
+    <div class="time-display" id="clock">--:--:--</div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat critical"><div class="stat-num" id="s-critical">0</div><div class="stat-label">Critical</div></div>
+    <div class="stat high"><div class="stat-num" id="s-high">0</div><div class="stat-label">High</div></div>
+    <div class="stat medium"><div class="stat-num" id="s-medium">0</div><div class="stat-label">Medium</div></div>
+    <div class="stat total"><div class="stat-num" id="s-total">0</div><div class="stat-label">Total Threats</div></div>
+    <div class="stat logs"><div class="stat-num" id="s-logs">0</div><div class="stat-label">Logs Processed</div></div>
+  </div>
+
+  <!-- Main grid -->
+  <div class="main-grid">
+
+    <!-- Threat feed -->
+    <div class="card">
+      <div class="card-hdr">
+        🔴 Live Threat Feed
+        <span class="badge badge-live" id="feed-count">LIVE</span>
+      </div>
+      <div class="threat-list" id="threat-list">
+        <div style="padding:32px;text-align:center;color:var(--text3);font-size:13px">
+          Waiting for threats...
+        </div>
+      </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+
+      <!-- Top threats -->
+      <div class="card">
+        <div class="card-hdr">📊 Top Attack Types</div>
+        <div id="top-threats">
+          <div style="padding:20px;text-align:center;color:var(--text3);font-size:12px">Loading...</div>
+        </div>
+      </div>
+
+      <!-- Top IPs -->
+      <div class="card">
+        <div class="card-hdr">🌐 Top Attacker IPs</div>
+        <div id="top-ips">
+          <div style="padding:20px;text-align:center;color:var(--text3);font-size:12px">Loading...</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Bottom grid -->
+  <div class="bottom-grid">
+
+    <!-- Log viewer + manual ingest -->
+    <div class="card">
+      <div class="card-hdr">
+        📋 Live Log Stream
+        <span class="badge badge-count" id="log-count">0 logs</span>
+      </div>
+      <div class="ingest-form">
+        <input class="ingest-input" id="manual-log" placeholder="Paste a log line and press Enter to test..." />
+        <button class="ingest-btn" onclick="ingestManual()">▶ Inject</button>
+      </div>
+      <div class="log-viewer" id="log-viewer"></div>
+    </div>
+
+    <!-- Threat rules -->
+    <div class="card">
+      <div class="card-hdr">
+        ⚙️ Detection Rules
+        <span class="badge badge-count" id="rule-count">0 rules</span>
+      </div>
+      <div id="rules-list" style="max-height:380px;overflow-y:auto">
+        <div style="padding:20px;text-align:center;color:var(--text3);font-size:12px">Loading rules...</div>
+      </div>
+    </div>
+
+  </div>
+
+</main>
+
+<!-- Threat detail modal -->
+<div class="modal-bg" id="modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modal-content"></div>
+</div>
+
+<footer>
+  <div class="wrap">Enterprise SIEM — Real-Time Threat Detection | B.Tech Major Project | Built with ELK Stack Architecture + Python + Flask</div>
+</footer>
+
+<script>
+let lastThreatCount = 0;
+let allThreats = [];
+
+// Clock
+setInterval(()=>{
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString();
+}, 1000);
+
+// Fetch stats
+async function fetchStats() {
+  try {
+    const r = await fetch('/api/stats');
+    const d = await r.json();
+    document.getElementById('s-critical').textContent = d.by_severity?.CRITICAL || 0;
+    document.getElementById('s-high').textContent = d.by_severity?.HIGH || 0;
+    document.getElementById('s-medium').textContent = d.by_severity?.MEDIUM || 0;
+    document.getElementById('s-total').textContent = d.total_threats || 0;
+    document.getElementById('s-logs').textContent = d.total_logs || 0;
+
+    // Top threats
+    const tt = d.top_threats || [];
+    const max = tt[0]?.[1] || 1;
+    document.getElementById('top-threats').innerHTML = tt.length ? tt.map((([name,count],i)=>`
+      <div class="top-item">
+        <span class="top-rank">#${i+1}</span>
+        <span class="top-name" title="${name}">${name}</span>
+        <span class="top-count">${count}</span>
+      </div>`)).join('') : '<div style="padding:16px;text-align:center;color:var(--text3);font-size:12px">No threats yet</div>';
+
+    // Top IPs
+    const ips = d.top_ips || [];
+    const maxIp = ips[0]?.[1] || 1;
+    document.getElementById('top-ips').innerHTML = ips.length ? ips.map(([ip,count])=>`
+      <div class="top-item">
+        <span class="top-name" style="font-family:var(--mono)">${ip}</span>
+        <span class="top-count">${count}</span>
+      </div>`).join('') : '<div style="padding:16px;text-align:center;color:var(--text3);font-size:12px">No data yet</div>';
+
+  } catch(e){}
+}
+
+// Fetch threats
+async function fetchThreats() {
+  try {
+    const r = await fetch('/api/threats?limit=50');
+    const threats = await r.json();
+    allThreats = threats;
+    document.getElementById('feed-count').textContent = threats.length + ' detected';
+    document.getElementById('log-count').textContent = document.getElementById('s-logs').textContent + ' logs';
+
+    const list = document.getElementById('threat-list');
+    if (!threats.length) {
+      list.innerHTML = '<div style="padding:32px;text-align:center;color:var(--text3);font-size:13px">No threats detected yet...</div>';
+      return;
+    }
+
+    list.innerHTML = threats.map((t,i) => `
+      <div class="threat-item" onclick="showThreat(${i})">
+        <div class="sev-dot sev-${t.severity}"></div>
+        <div class="threat-body">
+          <div class="threat-name">${t.name}</div>
+          <div class="threat-meta">${t.source_ip} · ${t.timestamp} · ${t.source}</div>
+        </div>
+        <span class="sev-badge ${t.severity}">${t.severity}</span>
+      </div>`).join('');
+
+  } catch(e){}
+}
+
+// Fetch logs
+async function fetchLogs() {
+  try {
+    const r = await fetch('/api/logs?limit=60');
+    const logs = await r.json();
+    const viewer = document.getElementById('log-viewer');
+    viewer.innerHTML = logs.map(l => `
+      <div class="log-line">
+        <span class="log-ts">${l.timestamp}</span>
+        <span class="log-src"> [${l.source}] </span>
+        <span class="log-msg">${escHtml(l.message.substring(0,120))}</span>
+      </div>`).join('');
+    viewer.scrollTop = viewer.scrollHeight;
+  } catch(e){}
+}
+
+// Load threat rules
+async function loadRules() {
+  try {
+    const r = await fetch('/api/threat_rules');
+    const rules = await r.json();
+    document.getElementById('rule-count').textContent = rules.length + ' rules';
+    document.getElementById('rules-list').innerHTML = rules.map(rule => `
+      <div class="rule-item">
+        <span class="sev-badge ${rule.severity}" style="margin-top:2px">${rule.severity}</span>
+        <div>
+          <div class="rule-name">${rule.name}</div>
+          <div class="rule-mitre">${rule.mitre}</div>
+        </div>
+      </div>`).join('');
+  } catch(e){}
+}
+
+// Show threat detail modal
+function showThreat(idx) {
+  const t = allThreats[idx];
+  if (!t) return;
+  document.getElementById('modal-content').innerHTML = `
+    <div class="modal-hdr">
+      <span class="sev-badge ${t.severity}" style="font-size:11px;padding:4px 10px">${t.severity}</span>
+      <div class="modal-title">${t.name}</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="detail-row"><div class="detail-label">Time</div><div class="detail-val">${t.timestamp}</div></div>
+    <div class="detail-row"><div class="detail-label">Source IP</div><div class="detail-val code">${t.source_ip}</div></div>
+    <div class="detail-row"><div class="detail-label">MITRE ATT&CK</div><div class="detail-val">${t.mitre}</div></div>
+    <div class="detail-row"><div class="detail-label">Raw Log</div><div class="detail-val code">${escHtml(t.raw_log)}</div></div>
+    <div class="detail-row"><div class="detail-label">Description</div><div class="detail-val">${t.description}</div></div>
+    <div class="detail-row"><div class="detail-label">Remediation</div><div class="detail-val fix">✓ ${t.remediation}</div></div>
+  `;
+  document.getElementById('modal').classList.add('open');
+}
+
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+
+// Manual log injection
+async function ingestManual() {
+  const input = document.getElementById('manual-log');
+  const log = input.value.trim();
+  if (!log) return;
+  try {
+    await fetch('/api/ingest', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({log, source:'manual'})
+    });
+    input.value = '';
+    await Promise.all([fetchThreats(), fetchLogs(), fetchStats()]);
+  } catch(e){}
+}
+
+document.getElementById('manual-log').addEventListener('keydown', e => {
+  if (e.key === 'Enter') ingestManual();
+});
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// Initial load
+loadRules();
+fetchStats();
+fetchThreats();
+fetchLogs();
+
+// Real-time polling every 2 seconds
+setInterval(async () => {
+  await fetchThreats();
+  await fetchStats();
+  await fetchLogs();
+}, 2000);
+</script>
+</body>
+</html>
